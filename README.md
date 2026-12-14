@@ -68,7 +68,7 @@ Codex 自行识别当前线程 UUID、查找指定 DSH 主会话、核对其真�
 
 - 保持 DSH 桌面服务和持有目标线程的 Codex 桌面应用可用。
 - Codex CLI 必须支持 `queue --thread … --message …`。优先使用显式指定的二进制；未指定时检查 macOS 桌面配套路径和 PATH，Windows 检查 PATH 中的 codex.exe。只有通过能力检查的路径才能进入绑定。
-- DSH 连接使用其原生 Remote HTTP / WebSocket API。Web 服务和官方 Desktop 的连接入口不同：Desktop 使用本 Skill 的可选原生插件接入。不是把 DeepSeek 模型替换进 Codex，也不要求另填模型 API Key。
+- 在承载目标会话的 DSH profile 安装[本机连接插件](skills/codex-dsh/references/native-link.md#在原-host-发布连接文件)。它让 Codex 走原 Host 的 Remote HTTP / WebSocket API，不启动第二个 Host，不切换模型或增加模型 API Key。
 - 尚未验证关闭桌面应用后的离线消费、跨机器通信或云端线程。
 
 安装后可做不调用模型的接口检查：
@@ -84,11 +84,11 @@ $D = Join-Path $HOME '.agents/skills/codex-dsh/scripts/dsh.mjs'
 node $D doctor --codex 'C:\实际安装目录\codex.exe'
 ```
 
-`--codex` 或 `CODEX_DSH_CODEX` 指定桌面配套 CLI，保留带空格的完整路径，不使用 cmd/bat 包装器。DSH 地址由 `--log` / `CODEX_DSH_LOG` 或 `--url-file` / `CODEX_DSH_URL_FILE` 指定，地址文件支持 PowerShell 的 UTF-16LE、UTF-8 BOM 和 CRLF；不要将含 token 的 URL 发进会话。SDK 在 Windows 中通过 `pathToFileURL(绝对路径)` 导入，不能直接 `import('C:\\...')`。
+默认读取原 Host 发布的 `$DSH_HOME/runtime/codex-dsh/desktop.url`。其它明确的私有地址文件可用 `--url-file` / `CODEX_DSH_URL_FILE` 指定；只分享文件路径，不分享含 token 的内容。日志不是默认入口，脱敏地址不能用来连接。
 
-**官方 DSH Desktop 不等于自建 DSH.app。** 官方 Desktop 默认使用私有 IPC 鉴权；找不到自建 App 的 server.log 是正常情况。可选 [Desktop 接入插件](skills/codex-dsh/references/native-link.md#官方-desktop) 在原 Host 内组合官方 Token Provider，供 SDK 连接同一服务与会话，不额外启动 Web Host。不依赖 AppData 或 Homebrew 安装位置。支持版本、安装及凭据边界见该说明。
+`--codex` 或 `CODEX_DSH_CODEX` 指定桌面配套 CLI。Windows 保留带空格的完整路径，不使用 cmd/bat 包装器；地址文件支持 UTF-16LE、UTF-8 BOM、CRLF，SDK 用 `pathToFileURL(绝对路径)` 导入。
 
-验证范围：macOS 的现有 DSH `0.2.2-rc.5` 只读连接与 Codex CLI `0.171.0-alpha.13` 能力检查成立；官方鉴权组件的隔离集成测试、Windows 编码和参数传递测试已在 macOS 通过。仓库提供 Windows/macOS/Linux CI；Windows 真机的官方 Desktop 安装及 Codex 会话唤醒尚需目标环境验证，不能由本机测试替代。
+macOS DSH `0.3.0-rc.1` 已验证热安装及读取原会话；真机与组件试验的范围见[原生连接说明](skills/codex-dsh/references/native-link.md#验证范围)。
 
 ## 本地状态与权限
 

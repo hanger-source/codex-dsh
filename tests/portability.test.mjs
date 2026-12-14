@@ -20,22 +20,29 @@ test('PowerShell UTF-16, UTF-8 BOM and CRLF files are accepted without exposing 
     ['ps7', Buffer.from(url + '\n')],
   ]) {
     const file = path.join(root, label + '.url');
-    await fs.writeFile(file, bytes);
+    await fs.writeFile(file, bytes, { mode: 0o600 });
     assert.equal((await readDshLaunch({ urlFile: file })).launch.href, url);
   }
   const invalid = path.join(root, 'invalid.url');
   for (const value of ['bad LOCAL_SECRET', 'https://remote.invalid/?token=LOCAL_SECRET', 'file:///C:/LOCAL_SECRET']) {
-    await fs.writeFile(invalid, value);
+    await fs.writeFile(invalid, value, { mode: 0o600 });
     await assert.rejects(readDshLaunch({ urlFile: invalid }), error => !error.message.includes('LOCAL_SECRET'));
   }
 });
 
 test('explicit connection errors and mismatched endpoints cannot silently select another install', async () => {
   const file = path.join(root, 'current.url');
-  await fs.writeFile(file, 'http://127.0.0.1:3080/?token=LOCAL_SECRET');
+  await fs.writeFile(file, 'http://127.0.0.1:3080/?token=LOCAL_SECRET', { mode: 0o600 });
   await assert.rejects(readDshLaunch({ urlFile: file, expectedEndpoint: 'http://127.0.0.1:3081/' }), /endpoint/);
   await assert.rejects(readDshLaunch({ urlFile: path.join(root, 'missing.url') }), /ENOENT/);
   await assert.rejects(inspectCodex({ codex: path.join(root, 'missing-codex.exe') }), /queue/);
+});
+
+test('URL discovery refuses a credential file readable by other users', { skip: process.platform === 'win32' }, async () => {
+  const file = path.join(root, 'public.url');
+  await fs.writeFile(file, 'http://127.0.0.1:3080/?token=LOCAL_SECRET');
+  await fs.chmod(file, 0o644);
+  await assert.rejects(readDshLaunch({ urlFile: file }), /0600/);
 });
 
 test('CLI and bindings work under paths containing spaces and non-ASCII characters', async () => {

@@ -24,7 +24,7 @@ export class DshClient {
     let response;
     try { response = await fetch(connect, { redirect: 'manual', signal: AbortSignal.timeout(10000) }); }
     catch { throw new Error('DSH 本机连接失败或超时；核对原服务与连接文件，不自动重启或切到另一个实例。'); }
-    if (response.status !== 302) throw new Error(`DSH 原生鉴权失败：HTTP ${response.status}。核对当前启动日志，不重启已有任务。`);
+    if (response.status !== 302) throw new Error(`DSH 原生鉴权失败：HTTP ${response.status}。核对原 Host 当前发布的私有 URL 文件；脱敏日志不可用于连接。`);
     this.cookie = response.headers.getSetCookie().map(c => c.split(';', 1)[0]).join('; ');
     const location = response.headers.get('location');
     if (!location || !this.cookie) throw new Error('DSH /connect 未返回完整连接凭据。');

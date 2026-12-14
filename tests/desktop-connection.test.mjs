@@ -9,13 +9,14 @@ import * as Connection from '@deepseek-ai/dsh-client-connection';
 import WebServer from '@deepseek-ai/dsh-host-webserver';
 import Credentials from '@deepseek-ai/dsh-credentials-local';
 import * as DesktopAuthentication from '@deepseek-ai/dsh-host-authentication-desktop';
+import * as TokenAuthentication from '@deepseek-ai/dsh-host-authentication-token';
 import { WebSocketServer } from 'ws';
 import * as Plugin from '../skills/codex-dsh/assets/desktop-plugin/index.mjs';
 import { connectDsh } from '../skills/codex-dsh/scripts/sdk.mjs';
 
 // Real Cordis, Desktop authentication, Token authentication, Connection and WebServer.
 // Only remote.mux payload handling is substituted; no agent/session/model is started.
-test('Desktop private auth coexists with native API peers; unload removes discovery and revokes peers', { timeout: 20000 }, async () => {
+test('discovery publishes the existing provider without owning Desktop auth or API peers', { timeout: 20000 }, async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dsh-desktop-'));
   const oldHome = process.env.DSH_HOME;
   process.env.DSH_HOME = directory;
@@ -38,10 +39,13 @@ test('Desktop private auth coexists with native API peers; unload removes discov
     assert.equal((await fetch(origin + '/proof')).status, 401);
     const desktopHeaders = { Cookie: `dsh-desktop-session=${desktopSecret}` };
     assert.equal(await (await fetch(origin + '/proof', { headers: desktopHeaders })).text(), 'authenticated');
+    const token = ctx.plugin(TokenAuthentication);
+    await token.await();
     const plugin = ctx.plugin(Plugin);
     await plugin.await();
     const file = path.join(directory, 'runtime/codex-dsh/desktop.url');
-    client = await connectDsh({ urlFile: file });
+    if (process.platform !== 'win32') assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+    client = await connectDsh();
     assert.equal(client.base, origin + '/');
     assert.equal(await (await fetch(origin + '/proof', { headers: { Cookie: client.cookie } })).text(), 'authenticated');
     const cookie = client.cookie;
@@ -52,6 +56,8 @@ test('Desktop private auth coexists with native API peers; unload removes discov
     const activeCookie = client.cookie;
     await plugin.dispose();
     await assert.rejects(fs.access(file), { code: 'ENOENT' });
+    assert.equal((await fetch(origin + '/proof', { headers: { Cookie: activeCookie } })).status, 200);
+    await token.dispose();
     assert.equal((await fetch(origin + '/proof', { headers: { Cookie: activeCookie } })).status, 401);
     assert.equal((await fetch(origin + '/proof', { headers: desktopHeaders })).status, 200);
     await new Promise(resolve => wss.close(resolve));

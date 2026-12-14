@@ -130,7 +130,7 @@ async function main() {
       'task-report': '工具会话交付或求助：--ticket PATH --file/--text；回传原 Codex，不使用主控绑定',
       wait: '原生等待阶段结束或人工输入，--seconds 1..55，增量读取，不启动模型',
       read: '立即读取增量答复；--after SEQ --max-messages N --max-chars N 可扩大窗口',
-    }, connection: '官方 Desktop 接入插件自动提供入口；Web 使用 --log 或 --url-file；--codex 桌面配套 CLI 绝对路径（Windows 为 codex.exe）。需要 Node.js 22.22.3 或 24+，不依赖 DSH 安装目录。', binding: '--thread 默认为 CODEX_THREAD_ID；report 必须显式指定。本机绑定不保存凭据' });
+  }, connection: '原 Web Host 安装 Codex DSH 连接插件后自动发现私有 URL 文件，也可显式 --url-file。--log 仅用于明确包含有效启动地址的日志。需 Node.js 22.22.3 或 24+；--codex 指定桌面配套 CLI。', binding: '--thread 默认为 CODEX_THREAD_ID；report 必须显式指定。本机绑定不保存凭据' });
     return;
   }
   const atomicCommands = ['agents', 'state', 'projections', 'tasks', 'activity', 'execution', 'send-agent'];

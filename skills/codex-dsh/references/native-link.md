@@ -6,37 +6,25 @@ DSH 侧复用原生 Remote 协议的 Session 与 Agent Teams；Codex 侧复用�
 
 使用原生 `/connect?interactions=none` 换取 API Peer Cookie，并保持原生 WebSocket 的连接生命周期。只接受回环 HTTP(S) 地址，凭据不打印、不写进绑定文件、不传给模型。
 
-入口由 `--url-file` / `CODEX_DSH_URL_FILE` 或 `--log` / `CODEX_DSH_LOG` 指定，两类不要同时设置。地址文件仅含本次启动 URL，支持 UTF-8、UTF-8 BOM、PowerShell 5 默认的 UTF-16LE、CRLF。日志取最后一条 `dsh web:` 地址；显式路径失败不会改连其它安装。
+默认读取原 Host 写入的 `$DSH_HOME/runtime/codex-dsh/desktop.url`；`DSH_HOME` 未设时使用 `~/.dsh`。可用 `--url-file` / `CODEX_DSH_URL_FILE` 指定一份只包含启动 URL 的私有文件，支持 UTF-8、UTF-8 BOM、PowerShell 5 默认的 UTF-16LE 和 CRLF。
 
-未指定入口时，只检查 `$DSH_HOME/runtime/codex-dsh/desktop.url`（下述插件发布）与 `$DSH_HOME/runtime/dsh-desktop/server.log`（自建 Web 壳日志）。`DSH_HOME` 未设时用用户目录下 `.dsh`，不猜 `%APPDATA%` 包目录。两者同时存在时须明确选一个；已有绑定可用 expectedEndpoint 区分，不能按新旧时间改接会话。
+仅明确知道一份本机日志包含真实启动地址时，才显式用 `--log` / `CODEX_DSH_LOG`；它取最后一条 `dsh web:` 地址，不能和 URL 文件同时指定。默认不读日志；脱敏日志不可用于连接。来源不符时直接失败，不改连其它安装。
 
 DSH 未运行时，通过它实际安装的桌面入口启动。macOS 的 `open -a DSH` 只适用于确实名为 DSH 的自建 App，不是 Windows 或官方 Desktop 的通用命令。已有服务正在运行但鉴权或 API 报错时，检查当前入口和版本，不重启任务、不另启 Web 服务承接原会话、不改全局权限。默认会话沿用 DSH 已配置的模型。
 
 连接使用 `interactions=none`，不会冒领 DSH 原生审批或自动回答人工问题。遇到 `input-required`，通过 DSH 界面查看实际提问或审批；如果用户的决定已明确且原生接口能表达，再按对应权限操作，不能把普通 prompt 当成审批结果。
 
-## 官方 Desktop
+## 在原 Host 发布连接文件
 
-官方 Desktop 的父进程通过私有 IPC 向 Host 交付鉴权凭据，不保证存在 `dsh web:` 启动日志；不能读取 Electron Cookie 数据库或把它的私有凭据当成公开接入协议。官方 [Token Provider](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/host/authentication-token/README.md) 明确支持与 [Desktop Provider](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/host/authentication-desktop/README.md) 同时装配。
+在**正在承载目标会话**的 DSH profile 的插件管理里，安装本 Skill 的 `assets/desktop-plugin/`（本地 bundle `codex-dsh-desktop`）。Web 从 Web profile 的插件管理安装；Desktop 使用当前 Desktop profile。先检查插件管理返回是否已应用，再用 `doctor` 检查；不要为安装启动另一个 Host。
 
-本 Skill 的 `assets/desktop-plugin/` 是可选的普通 Cordis bundle：在现有、仅绑定回环地址的 Host 内装配官方 Token Provider，再通过原生 `webserver/entry-url` 取得连接地址，写入 `$DSH_HOME/runtime/codex-dsh/desktop.url`。不创建服务器、Agent 或 Session，不读取 Desktop 的私有 Cookie。API Peer、鉴权、连接关闭和撤销都由官方组件负责；插件卸载清理自己发布的地址文件，Desktop 原来的私有连接继续工作。
+连接插件只依赖两项 Host 能力：仅绑定 `127.0.0.1` 或 `::1` 的 WebServer，以及通过 `webserver/entry-url` 提供已签名地址的[官方 Token Provider](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/host/authentication-token/README.md)。已有 Provider 不动；仅有 Desktop 私有 IPC 鉴权时，由操作者在同一个 profile 显式装配匹配版本的官方 Token Provider。发布器不会自行添加、替换或重复挂载鉴权，也不读取 Desktop 私有 Cookie。
 
-该文件含有本机 owner 级接入凭据：POSIX 目录/文件分别以 0700/0600 创建；Windows 继承用户目录的 ACL，Node 的 mode 不等于配置 Windows ACL。因此 DSH_HOME 必须处于用户私有目录，不能置于共享目录。文件不提交 Git、不输出正文。进程崩溃可能留下过期文件，连接失败须核对 Desktop 当前运行状态，不凭此创建新实例。
+发布后，Codex 直接运行 `doctor`，或用 `--url-file` 显式指定文件，再按精确 Session ID 查询或 attach。导出 `DSH_HOME` 的位置必须与原 Host 一致。POSIX 发布目录/文件权限为 `0700`/`0600`；Windows 使用用户目录的 ACL。文件包含本机 owner 级连接权限，只分享文件路径，不把正文贴到消息、复制到日志、放入共享目录或提交 Git。
 
-**版本条件**：插件使用 `host-authentication-token` 和 `Context.root` API，须由 Desktop 自己提供相匹配的组件；当前组件试验组合是 DSH `0.2.3-alpha.1` + Cordis `4.2.0-alpha.1`。该 Token 包的 npm peer 声明仍为 Cordis `~4.1.0`，实际代码却使用 4.2 的符号 API。仓库测试对 Cordis 作了显式依赖锁定，证明这组实际代码的行为；这不证明任意已发行 Desktop 都能直接安装。安装检查若拒绝，保留具体版本差异，不能在用户 Desktop 里 force 安装、豁免检查或单独替换 Cordis。较旧 Desktop 缺少这些原生能力时，需匹配的官方发行版本；不能只改路径就宣称支持。
+如果文件缺失，先看原 profile 是否已启用发布器以及是否只有一个官方 Token Provider；若出现 401，核对当前 Host 与它发布的文件，不改连其它实例。Host 异常退出可能留下过期文件，不要用它重新创建会话。发布器卸载只撤下发现文件，不影响现有浏览器登录或已建立的 API Peer。
 
-通过官方 Desktop 的插件管理安装本地 bundle。若使用 CLI，先从 Desktop 自带的命令安装入口确认 `dsh` 属于这个 Desktop；不要拿 npm 的独立 dsh 操作它的专属 profile。官方 CLI 管理 Desktop 插件要求先初始化 profile、完全退出应用，安装后重开；正在执行任务时不要擅自退出。参考 [官方命令说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.md#bundled-command-runtime)。
-
-Windows PowerShell，在已核对上述版本并安排好退出后：
-
-```powershell
-$Skill = Join-Path $HOME '.agents/skills/codex-dsh'
-Get-Command dsh -All | Select-Object Source
-dsh plugin --profile desktop add (Join-Path $Skill 'assets/desktop-plugin')
-# 重新打开原官方 Desktop，然后只读检查。
-node (Join-Path $Skill 'scripts/dsh.mjs') doctor --codex 'C:\实际桌面配套目录\codex.exe'
-```
-
-POSIX 对应安装参数是 `dsh plugin --profile desktop add "$HOME/.agents/skills/codex-dsh/assets/desktop-plugin"`。不把此命令作为每次连接的前置步骤；已装配后直接连接。doctor 确认 `sessionApi` 后，再查原主会话、核对真实 cwd，按既有 attach 规则接入。
+bundle 的 `engines.dsh` 声明了可装配的 DSH 版本；不满足时使用匹配的官方版本，不放宽插件检查或替换 profile 的 Cordis。
 
 ## Windows 的 Codex 与 SDK
 
@@ -54,10 +42,9 @@ const sdk = await import(pathToFileURL(file).href);
 
 ### 验证范围
 
-- macOS 的已有 Web 型 DSH `0.2.2-rc.5`：Node 22.22.3 原生连接、只读 Session API、桌面配套 Codex CLI `0.171.0-alpha.13` 的 queue 能力检查通过。
-- 官方组件隔离试验：真实 Cordis、WebServer、Connection、Desktop/Token 双 Provider，验证私有连接与 API Peer 并存、Cookie 随 WebSocket 实际传递、断开后拒绝旧 Cookie、卸载后撤销并清理地址。仅 mux 业务负载使用测试载体，未启动真实 Agent。
-- UTF-16/BOM/CRLF、中文空格路径、CLI 入口与原样传参已在 macOS 验证；`.github/workflows/compatibility.yml` 在 Windows/macOS/Linux 运行同组测试。提交 workflow 不等于 CI 已执行。
-- Windows 真机官方 Desktop 安装、真实原会话接入和 Codex queue 唤醒尚未验证。首次目标机接入仍需验证这些边界，不能用组件试验或 HTTP 成功代替。
+- macOS DSH `0.3.0-rc.1` Web profile：通过插件管理热装，读取原 Host 上的既有 Session，地址文件为 `0600`，未切换 Host。
+- DSH `0.2.3-alpha.1` 官方组件隔离试验：Desktop 私有认证与 Token Provider 并存；卸载发布器不终止已有 API Peer，卸载 Token Provider 后才撤销该 Peer。
+- Windows 真机 Desktop plugin 安装、原会话接入与 Codex queue 唤醒尚未验证；仓库的跨平台组件测试不替代真机安装。
 
 ## 命令
 

@@ -32,32 +32,30 @@ export async function readDshLaunch(options = {}) {
   const urlFile = options.urlFile || process.env.CODEX_DSH_URL_FILE;
   const logPath = options.logPath || process.env.CODEX_DSH_LOG;
   if (urlFile && logPath) throw new Error('只指定 urlFile/--url-file 或 logPath/--log 之一。');
-  let sources = urlFile ? [{ file: urlFile, kind: 'url' }] : logPath ? [{ file: logPath, kind: 'log' }] : [];
-  if (!sources.length) {
-    const root = dshHome();
-    const candidates = [
-      { file: path.join(root, 'runtime/codex-dsh/desktop.url'), kind: 'url' },
-      { file: path.join(root, 'runtime/dsh-desktop/server.log'), kind: 'log' },
-    ];
-    for (const candidate of candidates) {
-      try { await fs.access(candidate.file); sources.push(candidate); }
-      catch (error) { if (error.code !== 'ENOENT') throw new Error(`无法读取 DSH 连接文件（${error.code}）：${candidate.file}`); }
+  const source = urlFile || logPath || path.join(dshHome(), 'runtime/codex-dsh/desktop.url');
+  let handle;
+  try { handle = await fs.open(source, 'r'); }
+  catch (error) {
+    const hint = !urlFile && !logPath && error.code === 'ENOENT'
+      ? '；在原 DSH Web profile 启用 Codex DSH 连接插件，不要用脱敏日志或另起服务。' : '';
+    throw new Error(`无法读取 DSH 连接文件（${error.code}）：${source}${hint}`);
+  }
+  let text;
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error('DSH 连接来源必须是普通文件。');
+    if (!logPath && process.platform !== 'win32' && ((info.mode & 0o077) || info.uid !== process.getuid())) {
+      throw new Error('DSH URL 文件必须归当前用户所有且仅该用户可访问（0600）。');
     }
+    text = decodeText(await handle.readFile());
+  } finally { await handle.close(); }
+  const value = logPath ? [...text.matchAll(/dsh web:\s+(https?:\/\/[^\s]+)/g)].at(-1)?.[1] : text.trim();
+  if (!value) throw new Error('没有 DSH 连接地址；请使用原 Host 发布的私有 URL 文件。');
+  const launch = localLaunchUrl(value);
+  if (options.expectedEndpoint && new URL('./', launch).href !== options.expectedEndpoint) {
+    throw new Error('当前 DSH 连接入口与绑定 endpoint 不符；核对原服务，不自动改绑。');
   }
-  if (!sources.length) throw new Error('未找到 DSH 连接入口。官方 Desktop 默认使用私有 IPC，不会生成自建 App 的 server.log；请看 references/native-link.md 的 Desktop 接入。Web 服务用 --url-file 指定当前启动地址文件。不要另启服务接管原会话。');
-  const launches = [];
-  for (const source of sources) {
-    let text;
-    try { text = decodeText(await fs.readFile(source.file)); }
-    catch (error) { throw new Error(`无法读取 DSH 连接文件（${error.code}）：${source.file}`); }
-    const values = source.kind === 'url' ? [text.trim()] : [...text.matchAll(/dsh web:\s+(https?:\/\/[^\s]+)/g)].map(m => m[1]);
-    if (!values.length) throw new Error(`DSH 日志中没有启动地址：${source.file}。官方 Desktop 请使用接入插件，不猜 AppData 日志目录。`);
-    const launch = localLaunchUrl(values.at(-1));
-    if (!options.expectedEndpoint || new URL('./', launch).href === options.expectedEndpoint) launches.push({ launch, source: source.file });
-  }
-  if (!launches.length) throw new Error('当前 DSH 连接入口与绑定 endpoint 不符；核对原服务，不自动改绑。');
-  if (launches.length > 1) throw new Error('检测到多个 DSH 入口；用 --url-file 或 --log 明确选择，不按安装路径猜目标会话。');
-  return launches[0];
+  return { launch, source };
 }
 
 export async function codexCandidates(explicit) {
