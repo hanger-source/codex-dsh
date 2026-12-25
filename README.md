@@ -15,6 +15,8 @@
 
 Codex 保持整体判断并亲自核对关键实现和原件，DSH 在所选责任内主动推进。目标是减少原始资料处理、重复调查与返工，并不保证固定的 token 节省比例。
 
+指导 DeepSeek 执行者、解释用户目标或纠正反复偏离时，见[指挥 DeepSeek](skills/codex-dsh/references/directing-deepseek.md)：先诊断实际偏差，交清一批具体成果，再核对实物并接续。它适用于两种协作场景，不另建指挥链。
+
 ## 安装
 
 使用与其他 Agent Skills 相同的安装方式：
@@ -141,6 +143,7 @@ skills/codex-dsh/
 ├── assets/desktop-plugin/      # 官方 Desktop 原生 Token 接入插件
 └── references/
     ├── collaboration-basics.md # 共用连接、交付、观察和成本边界
+    ├── directing-deepseek.md   # DeepSeek 任务指导、实际产出检查与纠偏
     ├── dsh-led-implementation.md # DSH 主导设计、编码与整合
     ├── codex-led-convergence.md # Codex 核心编码，DSH 调试验收
     ├── unattended-control.md  # 按当前场景进行周期介入

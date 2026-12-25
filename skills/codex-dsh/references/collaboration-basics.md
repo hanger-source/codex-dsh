@@ -47,6 +47,8 @@ node "$DSH_LINK" attach --workspace /absolute/workspace --session session-xxx
 
 ## 派活与回传
 
+派活的内容、DeepSeek 常见执行偏离与纠偏判断见[指挥 DeepSeek](directing-deepseek.md)。本页负责原生投递与协作衔接；发送前先把当前缺口、正确成果和完整责任判断清楚。
+
 首次项目派活带上当前目标、工作区、有效事实、所选场景与写域、已有成果、排除方案和完成含义，并提供真实 Codex UUID、DSH Session ID 及可执行回传命令。已有协作只补缺失背景，不反复发送全套约定。独立工具任务使用自己的 `task-report` 与票据，不混用项目主控绑定。
 
 ```sh
